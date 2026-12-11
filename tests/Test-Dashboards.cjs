@@ -3,7 +3,7 @@ const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {dashboard,raw} = require('./dashboard-harness.cjs');
 const cases = require('./fixtures/inventory-cases.json');
-const pages = ['inventario','criticas','chihuahua'];
+const pages = ['inventario','chihuahua'];
 const file = {name:'synthetic.xlsx',lastModified:Date.parse('2026-08-20')};
 for(const folder of pages) {
   for(const c of cases.statuses) test(`${folder}: ${c.name} (legacy)`,()=>{

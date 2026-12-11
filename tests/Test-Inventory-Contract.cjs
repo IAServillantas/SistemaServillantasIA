@@ -6,7 +6,7 @@ const path = require('node:path');
 const {dashboard,raw,root} = require('./dashboard-harness.cjs');
 const cases = require('./fixtures/inventory-cases.json');
 const file={name:'synthetic.xlsx',lastModified:Date.parse('2026-08-20')};
-const pages = ['inventario','criticas','chihuahua'];
+const pages = ['inventario','chihuahua'];
 for(const folder of pages) {
   for(const c of cases.stock) test(`${folder}: contract ${c.name}`,()=>{
     const {api}=dashboard(folder);

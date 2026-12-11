@@ -8,7 +8,7 @@
     function render(){
       results=session?root.ProviderLP224.recommend(getGroups(),supplier):[];
       $('lpInput').disabled=!session;
-      $('lpContext').textContent=session?`Corte ${session.dashboardData.cutoff} | ERP: ${session.sources[0].name} | ${session.status==='lista parcial'?'ERP parcial: recomendaciones sobre registros aceptados':'ERP completo'} | Proveedor: ${supplier?.name||'sin cargar'}${supplier?.quality.rejected?' (lista parcial)':''}`:'Publica primero un análisis ERP.';
+      $('lpContext').textContent=session?`Corte ${session.dashboardData.cutoff} | ERP: ${session.sources?.[0]?.name||session.fileName||'Supabase'} | ${session.status==='lista parcial'?'ERP parcial: recomendaciones sobre registros aceptados':'ERP completo'} | Proveedor: ${supplier?.name||'sin cargar'}${supplier?.quality.rejected?' (lista parcial)':''}`:'Publica primero un análisis ERP.';
       $('lpSummary').textContent=`${results.length} necesidades | ${results.filter(r=>r.status==='Coincidencia válida').length} con coincidencia válida | ${results.filter(r=>r.status==='Requiere revisión'||r.status==='Revisar modelo').length} por revisar. Cantidades del análisis por medida/tier, sin recalcularlas.`;
       const filter=$('lpFilter').value||'ALL';
       $('lpBody').innerHTML=results.filter(r=>filter==='ALL'||(filter==='SAVINGS'?r.options.some(o=>o.savingsRate>=root.INVENTORY_RULES.suppliers.minimumSavingsRate):r.status===filter)).map(r=>{

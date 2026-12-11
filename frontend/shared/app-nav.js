@@ -6,8 +6,7 @@
     { href: '/inventario/', label: 'Inventario', match: (p) => p.startsWith('/inventario') },
     { href: '/chihuahua/', label: 'Chihuahua', match: (p) => p.startsWith('/chihuahua') },
     { href: '/criticas/', label: 'Criticas', match: (p) => p.startsWith('/criticas') },
-    { href: '/admin/', label: 'Admin', match: (p) => p.startsWith('/admin'), adminOnly: true },
-    { href: '/cuenta/', label: 'Cuenta', match: (p) => p.startsWith('/cuenta') }
+    { href: '/admin/', label: 'Admin', match: (p) => p.startsWith('/admin'), adminOnly: true }
   ];
 
   function path() {
@@ -54,6 +53,7 @@
     account.className = 'btn';
     account.href = '/cuenta/';
     account.textContent = 'Cuenta';
+    if (current.startsWith('/cuenta')) account.classList.add('active');
     const logout = document.createElement('button');
     logout.type = 'button';
     logout.textContent = 'Salir';

@@ -74,7 +74,10 @@
         : profile.role === 'juarez' ? 'Operaciones Juarez'
         : profile.role === 'chihuahua' ? 'Operaciones Chihuahua'
         : profile.role;
-      document.getElementById('userMeta').textContent = `${profile.full_name || profile.email} · ${label}`;
+      const name = profile.full_name || profile.email;
+      document.getElementById('userMeta').textContent = name === label
+        ? `${name} · ${profile.email}`
+        : `${name} · ${label}`;
 
       const show = (id, ok) => {
         document.getElementById(id).hidden = !ok;

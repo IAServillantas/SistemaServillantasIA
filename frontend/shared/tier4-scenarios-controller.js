@@ -6,7 +6,7 @@
     const requests={general:0,t53:0};
     function calculate(){
       selected=null;
-      scenarios=root.ProviderScenarios.build(session?getGroups():[],suppliers,{cutoff:session?.dashboardData.cutoff||'',branch:'JUAREZ_TOTAL',erpFile:session?.sources[0].name||'',partialERP:session?.status==='lista parcial'},approvals);
+      scenarios=root.ProviderScenarios.build(session?getGroups():[],suppliers,{cutoff:session?.dashboardData.cutoff||'',branch:'JUAREZ_TOTAL',erpFile:session?.sources?.[0]?.name||session?.fileName||'',partialERP:session?.status==='lista parcial'},approvals);
       $('supplierSummary').textContent=session?`Corte ${session.dashboardData.cutoff} | Juárez total | ${session.status==='lista parcial'?'ERP parcial':'ERP completo'} | Misma necesidad para ambos proveedores. Lead time sin definir.`:'Publica primero el ERP de Juárez.';
       $('compareSuppliersButton').disabled=!session;
       root.ProviderScenariosUI.render(scenarios,null);

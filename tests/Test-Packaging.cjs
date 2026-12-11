@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const {root,dashboard,LEGACY}=require('./dashboard-harness.cjs');
-const pages=['frontend/inventario','frontend/criticas','frontend/chihuahua'];
+const pages=['frontend/inventario','frontend/chihuahua'];
 for(const folder of pages) {
  test(`${folder}: pagina tiene shell operativo`,()=>{
   const html=fs.readFileSync(path.join(root,folder,'index.html'),'utf8');
@@ -14,6 +14,11 @@ for(const folder of pages) {
   assert.ok(LEGACY[folder]);
  });
 }
+test('frontend/criticas: pagina reservada con auth y navegacion',()=>{
+ const html=fs.readFileSync(path.join(root,'frontend/criticas/index.html'),'utf8');
+ assert.match(html,/auth\.js/);
+ assert.match(html,/app-nav\.js/);
+});
 for(const name of ['dashboard_inventario_local','dashboard_servillantas_chihuahua_local']) {
  const folder='backend/distribucion/'+name;
  test(`${name}: scripts available offline and startup succeeds`,()=>{

@@ -283,6 +283,8 @@
           dashboardData: upgraded,
           cutoffDate: upgraded.cutoff || "",
           fileName: upgraded.fileName || "Supabase",
+          sources: [{ name: upgraded.fileName || "Supabase" }],
+          status: upgraded.partial ? "lista parcial" : "completo",
           partial: !!upgraded.partial
         };
         applyPublishedSession(cloudSession, { saveCloud: false });
