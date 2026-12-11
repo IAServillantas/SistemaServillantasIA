@@ -6,6 +6,8 @@
   <title>Control de inventario</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="../shared/app-shell.css">
+  <link rel="stylesheet" href="../shared/erp-import.css">
+  <link rel="stylesheet" href="../shared/provider-scenarios.css">
 </head>
 <body>
   <header class="app-header">
@@ -16,19 +18,31 @@
     <div class="cutoff"><span>Fecha de corte</span><strong id="cutoffDate">--</strong></div>
   </header>
 
+  <div class="session-context" aria-live="polite"><p id="sourceStatus" class="source-status">Conectando con Supabase...</p></div>
   <main>
     <section class="source-panel" aria-labelledby="sourceTitle">
       <div>
         <p class="eyebrow">FUENTE</p>
         <h2 id="sourceTitle">Inventario cargado</h2>
-        <p id="sourceStatus" class="source-status">Conectando con Supabase...</p>
+        <p class="erp-memory-note">Puedes cargar el último snapshot de Supabase o validar y publicar un nuevo Excel ERP.</p>
       </div>
       <div class="source-actions">
-        <label class="file-button" for="excelInput">Cargar Excel</label>
+        <label class="file-button" for="excelInput">Seleccionar Excel ERP</label>
         <input id="excelInput" type="file" accept=".xlsx,.xlsm,.xlsb,.xls" hidden>
         <button id="cloudLoadButton" type="button">Cargar desde nube</button>
-        <button id="restoreDataButton" type="button">Usar datos incluidos</button>
+        <button id="restoreDataButton" type="button">Limpiar sesión</button>
+        <a class="file-button" href="plantilla.html" style="text-decoration:none">Plantilla artículos</a>
         <button id="logoutBtn" type="button">Salir</button>
+      </div>
+      <div class="erp-review">
+        <p>Perfil: <strong id="erpProfile"></strong></p>
+        <label for="erpCutoff">Fecha de corte del ERP <input id="erpCutoff" type="date" required></label>
+        <button id="validateErpButton" type="button">Validar archivo</button>
+        <p id="candidateStatus" role="status"></p>
+        <p id="qualitySummary"></p>
+        <details><summary>Ver detalle de calidad</summary><pre id="qualityDetail"></pre></details>
+        <button id="publishErpButton" type="button" disabled>Publicar análisis</button>
+        <button id="publishPartialButton" type="button" hidden>Publicar excluyendo registros (lista parcial)</button>
       </div>
       <p id="sourceError" class="source-error" role="alert" hidden></p>
     </section>
@@ -133,18 +147,78 @@
       </div>
       <div class="pagination"><button id="prevPage" type="button" aria-label="Pagina anterior">Anterior</button><span id="pageLabel"></span><button id="nextPage" type="button" aria-label="Pagina siguiente">Siguiente</button></div>
     </section>
+
+    <section class="table-section" aria-labelledby="lpTitle">
+      <div class="section-heading"><div><p class="eyebrow">LP 224 · GOODYEAR / COOPER / KELLY</p><h2 id="lpTitle">Oportunidades de compra</h2></div></div>
+      <p id="lpContext" class="source-status"></p>
+      <p class="subtle">Goodyear → tier 1 · Cooper → tier 2 · Kelly → tier 3. Cruce por medida y modelo. Análisis del inventario total; los filtros de sucursal de otras vistas no modifican esta sección.</p>
+      <p class="subtle">Ahorros calculados sobre costos comparables sin IVA; valida la base fiscal del costo ERP antes de comprar.</p>
+      <label class="file-button" for="lpInput">Cargar lista LP 224</label>
+      <input id="lpInput" type="file" accept=".xlsx" hidden disabled>
+      <label for="lpFilter">Mostrar</label><select id="lpFilter"><option value="ALL">Todas las necesidades</option><option>Coincidencia válida</option><option>Requiere revisión</option><option>Revisar modelo</option><option>Sin coincidencia</option><option>Sin disponibilidad</option><option value="SAVINGS">Ahorro de 10% o más</option></select>
+      <p id="lpError" role="status"></p><p id="lpSummary" class="subtle"></p>
+      <button id="lpPartialButton" type="button" hidden>Publicar lista parcial</button>
+      <details><summary>Detalle de carga y reglas</summary><pre id="lpDetail" style="white-space:pre-wrap"></pre></details>
+      <div class="table-wrap"><table><thead><tr><th>Medida</th><th>Tier</th><th>Modelo</th><th>Disponible ERP</th><th>Demanda mensual</th><th>Cobertura días</th><th>Compra sugerida del grupo</th><th>Proveedor</th><th>Código proveedor</th><th>Disponible AI</th><th>Costo proveedor</th><th>Costo referencia</th><th>Ahorro $/unidad</th><th>Ahorro %</th><th>Propuesta proveedor</th><th>Pendiente del grupo</th><th>Motivo</th></tr></thead><tbody id="lpBody"></tbody></table></div>
+    </section>
+
+    <section class="supplier-section" aria-labelledby="supplierTitle">
+      <div class="table-heading">
+        <div>
+          <p class="eyebrow">COMPRAS TIER 4</p>
+          <h2 id="supplierTitle">Escenarios de pedido por proveedor</h2>
+          <p id="supplierSummary" class="subtle">Carga los inventarios vigentes de ambos proveedores.</p>
+        </div>
+        <button id="exportSupplierButton" type="button" disabled>Exportar pedido seleccionado</button>
+      </div>
+      <div class="supplier-rule">
+        <strong>Pedidos independientes:</strong> Tire Direct y Regio son principales de tier 4 con igual prioridad. Ambos usan la necesidad PLT tier 4 ya calculada para el inventario total de Juarez (no cambia con los filtros de sucursal de otras vistas). No se mezclan proveedores ni se amplian compras por ahorro. La cobertura se mide por piezas; urgentes significa quiebre. El importe corresponde solo a las piezas cubiertas, sin flete. Tire Direct conserva Q / 1.16; Regio conserva M. Verifica bases fiscales comparables antes de comprar. La coincidencia exige medida y descriptor de modelo equivalente; las coincidencias ambiguas quedan pendientes de revision.
+      </div>
+      <div class="supplier-loaders">
+        <div>
+          <span class="supplier-name">Tire Direct - Inventario General</span>
+          <label class="file-button" for="generalSupplierInput">Cargar archivo</label>
+          <input id="generalSupplierInput" type="file" accept=".xlsx,.xlsm,.xls,.xlsb" hidden>
+          <small id="generalSupplierStatus">Sin archivo cargado</small>
+        </div>
+        <div>
+          <span class="supplier-name">Regio - T53</span>
+          <label class="file-button" for="t53SupplierInput">Cargar archivo</label>
+          <input id="t53SupplierInput" type="file" accept=".xlsx,.xlsm,.xls,.xlsb" hidden>
+          <small id="t53SupplierStatus">Sin archivo cargado</small>
+        </div>
+        <button id="compareSuppliersButton" class="primary-button" type="button" disabled>Comparar escenarios</button>
+      </div>
+      <p id="supplierError" class="source-error supplier-error" role="alert" hidden></p>
+      <p id="scenarioSelected" role="status"></p>
+      <div id="scenarioReview" class="scenario-card" hidden></div>
+      <div id="scenarioCards" class="scenario-grid"></div>
+      <h3>Necesidades cubiertas y pendientes por escenario</h3>
+      <div class="table-wrap supplier-table-wrap"><table><thead><tr><th>Proveedor</th><th>Medida</th><th>Urgencia</th><th>Necesidad</th><th>Piezas cubiertas</th><th>Pendiente</th><th>Productos propuestos</th><th>Motivo</th></tr></thead><tbody id="supplierBody"></tbody></table></div>
+      <p id="supplierQuality" class="guide-note">Los registros sin medida, existencia o costo valido se excluyen y se reportan aqui.</p>
+    </section>
   </main>
 
-  <footer><span>Fuente: Inventarios al 20 de agosto.xlsx | Clasificacion: PLT</span><span>Las recomendaciones requieren validacion operativa.</span></footer>
+  <footer><span>Fuente: sesión ERP / Supabase | Clasificación: PLT</span><span>Las recomendaciones requieren validación operativa.</span></footer>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="../vendor/xlsx.full.min.js"></script>
-  <script src="data.js"></script>
   <script src="../shared/inventory-config.js"></script>
   <script src="../shared/inventory.js"></script>
   <script src="../shared/supabase-config.js"></script>
   <script src="../shared/auth.js"></script>
   <script src="../shared/app-nav.js"></script>
   <script src="../shared/inventory-sync.js"></script>
+  <script src="../shared/erp-import-profiles.js"></script>
+  <script src="../shared/erp-import.js"></script>
+  <script src="../shared/erp-dashboard-adapter.js"></script>
+  <script src="../shared/analysis-session.js"></script>
+  <script src="../shared/erp-import-ui.js"></script>
+  <script src="../shared/provider-lp224.js"></script>
+  <script src="../shared/purchase-opportunities-ui.js"></script>
+  <script src="../shared/tier4-provider-import.js"></script>
+  <script src="../shared/provider-scenarios.js"></script>
+  <script src="../shared/provider-scenarios-ui.js"></script>
+  <script src="../shared/tier4-scenarios-controller.js"></script>
   <script src="app.js"></script>
   <script>document.addEventListener("DOMContentLoaded",()=>{ if(window.AppNav) AppNav.mountTopNav({page:location.pathname.endsWith("/")?location.pathname:location.pathname+"/"}); });</script>
 </body>

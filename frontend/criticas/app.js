@@ -1,173 +1,19 @@
 (() => {
-  const SITE = "general";
-  const STORAGE_KEY = "inventoryDashboardData";
-  const bundledSource = Inventory.upgrade(window.INVENTORY_DATA || { cutoff: "", rows: [] });
+  const htmlText = ErpImportUI.escapeHtml;
   const RULES = window.INVENTORY_RULES;
   const TARGET_COVERAGE_DAYS = RULES.inventory.targetCoverageDays;
   const RECENT_PURCHASE_DAYS = RULES.inventory.recentPurchaseDays;
-  function applyCurrentPurchaseTarget(data) {
-    if (!data || !Array.isArray(data.rows)) return data;
-    return { ...data, rows: data.rows.map((row) => ({
-      ...row,
-      purchase: Math.max(0, Math.ceil(((Number(row.monthlyDemand) || 0) / 30 * TARGET_COVERAGE_DAYS) - (Number(row.exist) || 0)))
-    })) };
-  }
-  let source = bundledSource;
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored) source = Inventory.upgrade(JSON.parse(stored));
-  } catch (_) { }
-  source = applyCurrentPurchaseTarget(source);
-
-  async function persistSource(next, { saveCloud = true } = {}) {
-    source = applyCurrentPurchaseTarget(next);
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(source)); } catch (_) { }
-    if (saveCloud && window.InventorySync) {
-      try { await InventorySync.save(SITE, source); }
-      catch (err) { console.warn("No se pudo guardar en Supabase:", err.message || err); }
-    }
-  }
-
-  async function loadFromCloud() {
-    const error = $("sourceError");
-    error.hidden = true;
-    $("sourceStatus").textContent = "Cargando desde Supabase...";
-    try {
-      if (!window.InventorySync) throw new Error("InventorySync no disponible.");
-      const remote = await InventorySync.loadActive(SITE);
-      if (!remote || !Array.isArray(remote.rows) || !remote.rows.length) {
-        throw new Error("No hay snapshot activo en Supabase para este sitio.");
-      }
-      await persistSource(Inventory.upgrade(remote), { saveCloud: false });
-      resetAllFilters();
-      updateSourceStatus("Supabase");
-    } catch (problem) {
-      error.textContent = `Supabase: ${problem.message}`;
-      error.hidden = false;
-      updateSourceStatus();
-    }
-  }
-
+  let source = {cutoff:'',rows:[]};
   const state = { page: 1, pageSize: 50, rows: [], measurePage: 1, measurePageSize: 25 };
   const $ = (id) => document.getElementById(id);
   const formatNumber = new Intl.NumberFormat("es-MX", { maximumFractionDigits: 0 });
   const formatMoney = new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 });
   const statusLabels = { REPONER: "Reponer", REDUCIR: "Reducir", OBSERVAR: "Observar", SALUDABLE: "Saludable", SIN_OFERTA: "Sin accion" };
-  const requiredColumns = ["CVE_ART", "DESCRIPCION", "CTRL_ALM", "MEDIDA", "MARCA", "TIER", "SAT", "INS", "CUE", "TOR", "ULT_COSTO", "EXIST", "FCH_ULTCOM", "FCH_ULTVTA", "ACUM_VTS_3M", "ACUM_VTS_6M.SUM"];
-  const columnAliases = {
-    ULT_COSTO: ["ULT_COST", "ULTIMO_COSTO", "ULTIMO_COST", "COSTO_ULTIMO", "ULT_COSTO_NETO"]
-  };
-
-  const normalizeColumn = (value) => String(value ?? "")
-    .trim()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toUpperCase()
-    .replace(/[^A-Z0-9]+/g, "_")
-    .replace(/^_+|_+$/g, "");
-
-  function normalizeExcelRows(rawRows) {
-    const aliases = Object.fromEntries([
-      ...requiredColumns.map((canonical) => [normalizeColumn(canonical), canonical]),
-      ...Object.entries(columnAliases)
-        .flatMap(([canonical, alternatives]) => alternatives.map((alternative) => [normalizeColumn(alternative), canonical]))
-    ]);
-    return rawRows.map((row) => Object.fromEntries(Object.entries(row).map(([key, value]) => {
-      const normalized = normalizeColumn(key);
-      return [aliases[normalized] || normalized, value];
-    })));
-  }
-
-  const asNumber = (value) => {
-    if (value === null || value === undefined || value === "") return 0;
-    const parsed = Number(value);
-    return Number.isFinite(parsed) ? parsed : 0;
-  };
-
-  const asDate = (value) => {
-    if (!value) return null;
-    if (value instanceof Date && !Number.isNaN(value.valueOf())) return value;
-    if (typeof value === "number") {
-      const parts = XLSX.SSF.parse_date_code(value);
-      return parts ? new Date(Date.UTC(parts.y, parts.m - 1, parts.d)) : null;
-    }
-    const parsed = new Date(value);
-    return Number.isNaN(parsed.valueOf()) ? null : parsed;
-  };
-
-  const formatDate = (date) => date ? new Intl.DateTimeFormat("es-MX", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" }).format(date) : null;
-  const daysBetween = (end, start) => Math.max(0, Math.floor((end.valueOf() - start.valueOf()) / 86400000));
-
-  function transformExcelRows(rawRows, file) {
-    if (!rawRows.length) throw new Error("La hoja Consulta1 esta vacia.");
-    rawRows = normalizeExcelRows(rawRows);
-    const columns = [...new Set(rawRows.flatMap((row) => Object.keys(row)))];
-    const missing = requiredColumns.filter((column) => !columns.includes(column));
-    if (missing.length) throw new Error(`Faltan columnas obligatorias: ${missing.join(", ")}.`);
-
-    const sourceRows = rawRows.filter((row) => String(row.CTRL_ALM || "").trim().toUpperCase() === "PLT");
-    if (!sourceRows.length) throw new Error("No se encontraron articulos con CTRL_ALM = PLT.");
-    const sourceDates = sourceRows.flatMap((row) => [asDate(row.FCH_ULTCOM), asDate(row.FCH_ULTVTA)]).filter(Boolean);
-    const fallbackDate = new Date(file.lastModified || Date.now());
-    const cutoff = sourceDates.length ? new Date(Math.max(...sourceDates.map((date) => date.valueOf()))) : fallbackDate;
-
-    const rows = sourceRows.map((row) => {
-      const sat = asNumber(row.SAT); const ins = asNumber(row.INS); const cue = asNumber(row.CUE); const tor = asNumber(row.TOR);
-      const stock = Inventory.calculate(asNumber(row.EXIST), [sat, ins, cue, tor]);
-      const exist = stock.availableStock;
-      const reserved = stock.reservedStock;
-      const sales3 = asNumber(row.ACUM_VTS_3M);
-      const sales6 = asNumber(row["ACUM_VTS_6M.SUM"]);
-      const recentMonthly = sales3 / 3;
-      const priorMonthly = Math.max(0, sales6 - sales3) / 3;
-      const monthlyDemand = ((2 * recentMonthly) + priorMonthly) / 3;
-      const dailyDemand = monthlyDemand / 30;
-      const coverage = dailyDemand > 0 ? Math.round(exist / dailyDemand) : null;
-      const purchase = Math.max(0, Math.ceil((dailyDemand * TARGET_COVERAGE_DAYS) - exist));
-      const lastSale = asDate(row.FCH_ULTVTA);
-      const lastPurchase = asDate(row.FCH_ULTCOM);
-      const tier = Math.trunc(asNumber(row.TIER));
-      return {
-        ...stock,
-        sku: String(row.CVE_ART || ""), description: String(row.DESCRIPCION || row.DESCR || ""), line: String(row.LIN_PROD || ""), control: "PLT",
-        measure: String(row.MEDIDA || ""), brand: String(row.MARCA || ""), tier, type: "LLANTA",
-        sat: Math.trunc(sat), ins: Math.trunc(ins), cue: Math.trunc(cue), tor: Math.trunc(tor), exist: Math.trunc(exist), reserved: Math.trunc(reserved),
-        cost: Math.round(asNumber(row.ULT_COSTO) * 100) / 100, price: Math.round(asNumber(row.PRECIO_PUBLICO) * 100) / 100,
-        sales3: Math.round(sales3 * 100) / 100, sales6: Math.round(sales6 * 100) / 100, monthlyDemand: Math.round(monthlyDemand * 100) / 100,
-        coverage, purchase, daysWithoutSale: lastSale ? daysBetween(cutoff, lastSale) : 9999,
-        lastPurchase: formatDate(lastPurchase), daysSincePurchase: lastPurchase ? daysBetween(cutoff, lastPurchase) : null
-      };
-    });
-    return { cutoff: formatDate(cutoff), fileName: file.name, loadedAt: new Date().toISOString(), rows };
-  }
-
-  async function loadExcel(file) {
-    const error = $("sourceError");
-    error.hidden = true;
-    $("sourceStatus").textContent = `Procesando ${file.name}...`;
-    try {
-      if (typeof XLSX === "undefined") throw new Error("No se pudo cargar el lector local de Excel.");
-      const workbook = XLSX.read(await file.arrayBuffer(), { type: "array", cellDates: false });
-      if (!workbook.SheetNames.includes("Consulta1")) throw new Error("El archivo no contiene la hoja Consulta1.");
-      const rawRows = XLSX.utils.sheet_to_json(workbook.Sheets.Consulta1, { defval: null, raw: true });
-      await persistSource(transformExcelRows(rawRows, file));
-      resetAllFilters();
-      updateSourceStatus("Excel + Supabase");
-    } catch (problem) {
-      error.textContent = `No se pudo cargar el archivo: ${problem.message}`;
-      error.hidden = false;
-      updateSourceStatus();
-    } finally {
-      $("excelInput").value = "";
-    }
-  }
-
-  function updateSourceStatus(origin) {
-    $("cutoffDate").textContent = source.cutoff || "No disponible";
-    const base = source.fileName
-      ? `${source.fileName} | ${formatNumber.format(source.rows.length)} SKU PLT | corte ${source.cutoff}`
-      : `Datos incluidos | ${formatNumber.format(source.rows.length)} SKU PLT | corte ${source.cutoff}`;
-    $("sourceStatus").textContent = origin ? `${base} · ${origin}` : base;
+  function transformExcelRows(rawRows, file, cutoffDate) {
+    const columns = [...new Set(rawRows.flatMap(row => Object.keys(row)))];
+    const candidate = ErpImport.normalize([columns,...rawRows.map(row=>columns.map(key=>row[key]))], {profile:'general',cutoffDate,file});
+    if(candidate.diagnostics.some(d=>d.severity==='blocking') || candidate.quality.rejected) throw new Error('ERP inválido: '+candidate.diagnostics.map(d=>d.message).join('; '));
+    return ErpDashboardAdapter.build(candidate);
   }
 
   function resetAllFilters() {
@@ -199,7 +45,7 @@
     const tier = $("tierFilter").value;
     const status = $("statusFilter").value;
     state.rows = source.rows.filter((row) => {
-      const haystack = `${row.sku} ${row.description} ${row.measure} ${row.brand}`.toLocaleLowerCase("es-MX");
+      const haystack = `${htmlText(row.sku)} ${htmlText(row.description)} ${htmlText(row.measure)} ${htmlText(row.brand)}`.toLocaleLowerCase("es-MX");
       return (!query || haystack.includes(query)) &&
         (tier === "ALL" || String(row.tier) === tier) &&
         (status === "ALL" || activeStatus(row, branch) === status) &&
@@ -286,7 +132,7 @@
     const coverage = group.coverage === null ? "Sin demanda" : `${formatNumber.format(group.coverage)} dias`;
     const purchase = group.purchase === null ? "Definir surtido" : `Comprar ${formatNumber.format(group.purchase)}`;
     const alternatives = group.alternatives.length ? ` | Alt: ${group.alternatives.join(", ")}` : "";
-    return `<button class="tier-cell-button cell-${group.action}" data-measure="${group.measure}" data-tier="${group.tier}" title="${group.criterion}. SKU principal: ${group.primary}${alternatives}"><span class="status status-${group.action}">${statusLabels[group.action]}</span><strong>${group.criterion}</strong><small>${formatNumber.format(group.exist)} disp. | ${coverage}</small><small>${purchase}</small><small>SKU: ${group.primary}</small></button>`;
+    return `<button class="tier-cell-button cell-${group.action}" data-measure="${htmlText(group.measure)}" data-tier="${group.tier}" title="${group.criterion}. SKU principal: ${htmlText(group.primary)}${htmlText(alternatives)}"><span class="status status-${group.action}">${statusLabels[group.action]}</span><strong>${group.criterion}</strong><small>${formatNumber.format(group.exist)} disp. | ${coverage}</small><small>${purchase}</small><small>SKU: ${htmlText(group.primary)}</small></button>`;
   }
 
   function renderMeasures() {
@@ -303,13 +149,14 @@
     state.measurePage = Math.min(state.measurePage, totalPages);
     const visible = filtered.slice((state.measurePage - 1) * 15, state.measurePage * 15);
     $("measureSummary").textContent = `${formatNumber.format(criticalMeasures.length)} medidas sin inventario en ningun tier y con ventas comprobables en 6 meses. Filtros actuales: ${formatNumber.format(filtered.length)} medidas.`;
-    $("measureBody").innerHTML = visible.map((item) => `<tr><td><strong>${item.measure}</strong></td>${item.tiers.map((group) => `<td>${renderTierCell(group)}</td>`).join("")}<td class="number">${formatNumber.format(item.sales6)}</td><td class="number">${formatNumber.format(item.exist)}</td></tr>`).join("");
+    $("measureBody").innerHTML = visible.map((item) => `<tr><td><strong>${htmlText(item.measure)}</strong></td>${item.tiers.map((group) => `<td>${renderTierCell(group)}</td>`).join("")}<td class="number">${formatNumber.format(item.sales6)}</td><td class="number">${formatNumber.format(item.exist)}</td></tr>`).join("");
     $("measurePageLabel").textContent = `Pagina ${state.measurePage} de ${totalPages}`;
     $("prevMeasurePage").disabled = state.measurePage <= 1;
     $("nextMeasurePage").disabled = state.measurePage >= totalPages;
   }
 
   function exportMeasuresExcel() {
+    if (!source.rows.length) return;
     const query = $("measureSearch").value.trim().toLocaleLowerCase("es-MX");
     const tier = $("missingTier").value;
     const output = analyzeMeasureTiers().filter((item) => item.exist === 0 && item.sales6 > 0).flatMap((item) => {
@@ -328,7 +175,7 @@
     sheet["!cols"] = [14, 8, 31, 23, 25, 18, 16, 24, 16, 17, 18, 24].map((wch) => ({ wch }));
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, sheet, "Medidas criticas");
-    XLSX.writeFile(workbook, `medidas_criticas_sin_inventario_${(source.cutoff || "sin_fecha").replaceAll("/", "-")}.xlsx`);
+    XLSX.writeFile(workbook, `medidas_criticas_sin_inventario_${(source.cutoff || "sin_fecha").replaceAll("/", "-")}${source.partial ? "_parcial" : ""}.xlsx`);
   }
 
   function renderTable() {
@@ -341,7 +188,7 @@
       const evaluation = evaluate(row, branch);
       const status = evaluation.status;
       const coverage = row.coverage === null ? "Sin demanda" : `${formatNumber.format(row.coverage)} dias`;
-      return `<tr><td><span class="status status-${status}">${statusLabels[status]}</span></td><td><strong>${evaluation.criterion}</strong></td><td>${row.sku}</td><td>${row.description}</td><td>${row.measure || "-"}</td><td>${row.brand || "-"}</td><td>${row.tier || "-"}</td><td class="number">${formatNumber.format(branchStock(row, branch))}</td><td class="number">${formatNumber.format(branch === "TOTAL" ? row.reserved : 0)}</td><td class="number">${coverage}</td><td>${row.lastPurchase || "Sin fecha"}</td><td class="number">${row.daysSincePurchase ?? "-"}</td><td class="number">${formatNumber.format(row.sales6)}</td><td class="number">${formatMoney.format(branchStock(row, branch) * row.cost)}</td></tr>`;
+      return `<tr><td><span class="status status-${status}">${statusLabels[status]}</span></td><td><strong>${evaluation.criterion}</strong></td><td>${htmlText(row.sku)}</td><td>${htmlText(row.description)}</td><td>${htmlText(row.measure || "-")}</td><td>${htmlText(row.brand || "-")}</td><td>${row.tier || "-"}</td><td class="number">${formatNumber.format(branchStock(row, branch))}</td><td class="number">${formatNumber.format(branch === "TOTAL" ? row.reserved : 0)}</td><td class="number">${coverage}</td><td>${row.lastPurchase || "Sin fecha"}</td><td class="number">${row.daysSincePurchase ?? "-"}</td><td class="number">${formatNumber.format(row.sales6)}</td><td class="number">${formatMoney.format(branchStock(row, branch) * row.cost)}</td></tr>`;
     }).join("");
     $("resultCount").textContent = `${formatNumber.format(state.rows.length)} resultados`;
     $("pageLabel").textContent = `Pagina ${state.page} de ${totalPages}`;
@@ -352,13 +199,14 @@
   function render() { renderKpis(); renderCapacity(); renderTiers(); renderMeasures(); renderTable(); }
 
   function exportCsv() {
+    if (!source.rows.length) return;
     const branch = $("branchFilter").value;
     const header = ["Accion", "Motivo", "SKU", "Descripcion", "Medida", "Marca", "Tier", "Existencia_disponible", "Apartadas_no_disponibles", "Cobertura_dias", "Ultima_compra", "Dias_desde_compra", "Venta_6M", "Ultimo_costo"];
     const lines = state.rows.map((row) => { const result = evaluate(row, branch); return [statusLabels[result.status], result.criterion, row.sku, row.description, row.measure, row.brand, row.tier, branchStock(row, branch), branch === "TOTAL" ? row.reserved : 0, row.coverage ?? "", row.lastPurchase ?? "", row.daysSincePurchase ?? "", row.sales6, row.cost]; });
     const csv = [header, ...lines].map((line) => line.map((value) => `"${String(value ?? "").replaceAll('"', '""')}"`).join(",")).join("\r\n");
     const link = document.createElement("a");
     link.href = URL.createObjectURL(new Blob(["\ufeff", csv], { type: "text/csv;charset=utf-8" }));
-    link.download = `inventario_filtrado_${source.cutoff.replaceAll("/", "-")}.csv`;
+    link.download = `inventario_filtrado_${source.cutoff.replaceAll("/", "-")}${source.partial ? "_parcial" : ""}.csv`;
     link.click();
     URL.revokeObjectURL(link.href);
   }
@@ -381,25 +229,65 @@
   });
   $("exportButton").addEventListener("click", exportCsv);
   $("exportMeasuresButton").addEventListener("click", exportMeasuresExcel);
-  $("excelInput").addEventListener("change", (event) => { const file = event.target.files[0]; if (file) loadExcel(file); });
-  $("cloudLoadButton").addEventListener("click", () => { loadFromCloud(); });
-  $("restoreDataButton").addEventListener("click", () => { source = bundledSource; try { localStorage.removeItem(STORAGE_KEY); } catch (_) { } resetAllFilters(); updateSourceStatus("local"); });
+  const SITE = "general";
+  function updateCloudStatus(origin) {
+    $("cutoffDate").textContent = source.cutoff || "No disponible";
+    $("sourceStatus").textContent = source.rows.length
+      ? `${source.fileName || "Snapshot"} | ${formatNumber.format(source.rows.length)} SKU PLT | corte ${source.cutoff || "--"}${origin ? ` (${origin})` : ""}`
+      : "Sin sesión de análisis. Carga un Excel ERP o recarga desde la nube.";
+  }
+  async function saveToCloud(data) {
+    if (!window.InventorySync || !InventorySync.isConfigured()) return;
+    try {
+      await InventorySync.save(SITE, data);
+      updateCloudStatus("Supabase");
+    } catch (err) {
+      console.warn("Guardar Supabase:", err.message || err);
+    }
+  }
+  async function loadFromCloud() {
+    if (!window.InventorySync) return;
+    const error = $("sourceError");
+    if (error) error.hidden = true;
+    try {
+      const remote = await InventorySync.loadActive(SITE);
+      if (remote && Array.isArray(remote.rows) && remote.rows.length) {
+        const upgraded = Inventory.upgrade(remote);
+        applyPublishedSession({ dashboardData: upgraded }, { saveCloud: false });
+        updateCloudStatus("Supabase");
+      }
+    } catch (err) {
+      console.warn("Cargar Supabase:", err.message || err);
+      if (error) {
+        error.textContent = `No se pudo cargar desde la nube: ${err.message || err}`;
+        error.hidden = false;
+      }
+    }
+  }
+  function applyPublishedSession(session, options = { saveCloud: true }) {
+    const previous=source;
+    const previousState={...state};
+    const filterIds=['searchInput','branchFilter','tierFilter','statusFilter','measureSearch','measurePriority','missingTier','measurePurchase'];
+    const filters=filterIds.map(id=>[id,$(id).value]);
+    try {
+      source=session.dashboardData;
+      resetAllFilters();
+    } catch(error) {
+      source=previous; Object.assign(state,previousState);
+      filters.forEach(([id,value])=>$(id).value=value);
+      applyFilters();
+      throw error;
+    }
+    if (options && options.saveCloud !== false) void saveToCloud(source);
+  }
+  const importer=ErpImportUI.mount({profile:'general',onPublish:(session)=>applyPublishedSession(session,{saveCloud:true}),onClear(){source={cutoff:'',rows:[]};resetAllFilters();}});
+
+  if ($("cloudLoadButton")) $("cloudLoadButton").addEventListener("click", () => { loadFromCloud(); });
   if ($("logoutBtn")) $("logoutBtn").addEventListener("click", () => Auth.signOut());
   (async () => {
     const auth = await Auth.requireAuth({ page: "/criticas/" });
     if (!auth) return;
-    updateSourceStatus();
     applyFilters();
-    try {
-      if (!window.InventorySync) return;
-      const remote = await InventorySync.loadActive(SITE);
-      if (remote && Array.isArray(remote.rows) && remote.rows.length) {
-        await persistSource(Inventory.upgrade(remote), { saveCloud: false });
-        resetAllFilters();
-        updateSourceStatus("Supabase");
-      }
-    } catch (err) {
-      console.warn("Arranque Supabase:", err.message || err);
-    }
+    await loadFromCloud();
   })();
 })();

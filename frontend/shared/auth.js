@@ -3,14 +3,14 @@
 
   const ROLE_PAGES = Object.freeze({
     super_admin: ['/', '/inventario/', '/criticas/', '/chihuahua/', '/cuenta/', '/admin/'],
-    juarez: ['/', '/inventario/', '/criticas/', '/cuenta/'],
-    chihuahua: ['/', '/chihuahua/', '/cuenta/']
+    juarez: ['/', '/inventario/', '/criticas/', '/chihuahua/', '/cuenta/'],
+    chihuahua: ['/', '/inventario/', '/criticas/', '/chihuahua/', '/cuenta/']
   });
 
   const SITE_BY_ROLE = Object.freeze({
     super_admin: ['general', 'chihuahua'],
-    juarez: ['general'],
-    chihuahua: ['chihuahua']
+    juarez: ['general', 'chihuahua'],
+    chihuahua: ['general', 'chihuahua']
   });
 
   function cfg() {
@@ -62,7 +62,7 @@
   function canOpen(role, pathname) {
     const allowed = ROLE_PAGES[role] || [];
     const path = pathname.endsWith('/') || pathname === '/' ? pathname : `${pathname}/`;
-    return allowed.some((p) => path === p || path.startsWith(p));
+    return allowed.some((p) => (p === '/' ? path === '/' : path === p || path.startsWith(p)));
   }
 
   function canUseSite(role, site) {

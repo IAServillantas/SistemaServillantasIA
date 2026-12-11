@@ -6,6 +6,7 @@
   <title>Control de inventario</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="../shared/app-shell.css">
+  <link rel="stylesheet" href="../shared/erp-import.css">
 </head>
 <body>
   <header class="app-header">
@@ -16,19 +17,30 @@
     <div class="cutoff"><span>Fecha de corte</span><strong id="cutoffDate">--</strong></div>
   </header>
 
+  <div class="session-context" aria-live="polite"><p id="sourceStatus" class="source-status">Conectando con Supabase...</p></div>
   <main>
     <section class="source-panel" aria-labelledby="sourceTitle">
       <div>
         <p class="eyebrow">FUENTE</p>
         <h2 id="sourceTitle">Inventario cargado</h2>
-        <p id="sourceStatus" class="source-status">Conectando con Supabase...</p>
+        <p class="erp-memory-note">Puedes cargar el último snapshot de Supabase o validar y publicar un nuevo Excel ERP.</p>
       </div>
       <div class="source-actions">
-        <label class="file-button" for="excelInput">Cargar Excel</label>
+        <label class="file-button" for="excelInput">Seleccionar Excel ERP</label>
         <input id="excelInput" type="file" accept=".xlsx,.xlsm,.xlsb,.xls" hidden>
         <button id="cloudLoadButton" type="button">Cargar desde nube</button>
-        <button id="restoreDataButton" type="button">Usar datos incluidos</button>
+        <button id="restoreDataButton" type="button">Limpiar sesión</button>
         <button id="logoutBtn" type="button">Salir</button>
+      </div>
+      <div class="erp-review">
+        <p>Perfil: <strong id="erpProfile"></strong></p>
+        <label for="erpCutoff">Fecha de corte del ERP <input id="erpCutoff" type="date" required></label>
+        <button id="validateErpButton" type="button">Validar archivo</button>
+        <p id="candidateStatus" role="status"></p>
+        <p id="qualitySummary"></p>
+        <details><summary>Ver detalle de calidad</summary><pre id="qualityDetail"></pre></details>
+        <button id="publishErpButton" type="button" disabled>Publicar análisis</button>
+        <button id="publishPartialButton" type="button" hidden>Publicar excluyendo registros (lista parcial)</button>
       </div>
       <p id="sourceError" class="source-error" role="alert" hidden></p>
     </section>
@@ -131,16 +143,20 @@
     </section>
   </main>
 
-  <footer><span>Fuente: Inventarios al 20 de agosto.xlsx | Clasificacion: PLT</span><span>Las recomendaciones requieren validacion operativa.</span></footer>
+  <footer><span>Fuente: sesión ERP / Supabase | Clasificación: PLT</span><span>Las recomendaciones requieren validación operativa.</span></footer>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="../vendor/xlsx.full.min.js"></script>
-  <script src="data.js"></script>
   <script src="../shared/inventory-config.js"></script>
   <script src="../shared/inventory.js"></script>
   <script src="../shared/supabase-config.js"></script>
   <script src="../shared/auth.js"></script>
   <script src="../shared/app-nav.js"></script>
   <script src="../shared/inventory-sync.js"></script>
+  <script src="../shared/erp-import-profiles.js"></script>
+  <script src="../shared/erp-import.js"></script>
+  <script src="../shared/erp-dashboard-adapter.js"></script>
+  <script src="../shared/analysis-session.js"></script>
+  <script src="../shared/erp-import-ui.js"></script>
   <script src="app.js"></script>
   <script>document.addEventListener("DOMContentLoaded",()=>{ if(window.AppNav) AppNav.mountTopNav({page:location.pathname.endsWith("/")?location.pathname:location.pathname+"/"}); });</script>
 </body>

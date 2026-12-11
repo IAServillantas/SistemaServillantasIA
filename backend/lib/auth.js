@@ -51,9 +51,9 @@ async function requireUser(req) {
 
 function assertSiteAccess(profile, site) {
   const role = profile.role;
-  const ok = role === 'super_admin'
-    || (role === 'juarez' && site === 'general')
-    || (role === 'chihuahua' && site === 'chihuahua');
+  const allowedRoles = ['super_admin', 'juarez', 'chihuahua'];
+  const allowedSites = ['general', 'chihuahua'];
+  const ok = allowedRoles.includes(role) && allowedSites.includes(site);
   if (!ok) {
     const error = new Error('Sin permiso para este sitio');
     error.status = 403;

@@ -42,7 +42,21 @@ function dashboard(folder, options = {}) {
     getSession: async () => ({ access_token: 'test' }),
     canOpen: () => true
   };
-  for (const file of ['frontend/shared/inventory-config.js','frontend/shared/inventory.js']) {
+  for (const file of [
+    'frontend/shared/inventory-config.js',
+    'frontend/shared/inventory.js',
+    'frontend/shared/erp-import-profiles.js',
+    'frontend/shared/erp-import.js',
+    'frontend/shared/erp-dashboard-adapter.js',
+    'frontend/shared/analysis-session.js',
+    'frontend/shared/erp-import-ui.js',
+    'frontend/shared/provider-lp224.js',
+    'frontend/shared/purchase-opportunities-ui.js',
+    'frontend/shared/tier4-provider-import.js',
+    'frontend/shared/provider-scenarios.js',
+    'frontend/shared/provider-scenarios-ui.js',
+    'frontend/shared/tier4-scenarios-controller.js'
+  ]) {
     if (fs.existsSync(path.join(root,file))) vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),context);
   }
   if(options.rules) context.INVENTORY_RULES = options.rules;
@@ -55,6 +69,6 @@ function dashboard(folder, options = {}) {
   return {api:context.testApi,context,get,page,legacy};
 }
 function raw(overrides={}) {
-  return {CVE_ART:'SKU',DESCRIPCION:'Llanta sintetica',CTRL_ALM:'PLT',MEDIDA:'205/55R16',MARCA:'SINTETICA',TIER:4,SAT:0,INS:0,CUE:0,TOR:0,FCO:0,PIS:0,JUV:0,PAR:0,CAMP:0,ULT_COSTO:100,EXIST:0,FCH_ULTCOM:'2026-03-23',FCH_ULTVTA:'2026-08-20',ACUM_VTS_3M:30,'ACUM_VTS_6M.SUM':60,ACUM_VTS_PAR:0,...overrides};
+  return {CVE_ART:'SKU',DESCRIPCION:'Llanta sintetica',CTRL_ALM:'PLT',MEDIDA:'205/55R16',MARCA:'SINTETICA',TIER:4,SAT:0,INS:0,CUE:0,TOR:0,FCO:0,PIS:0,JUV:0,PAR:0,CAMP:0,TYL:0,ULT_COSTO:100,EXIST:0,FCH_ULTCOM:'2026-03-23',FCH_ULTVTA:'2026-08-20',ACUM_VTS_3M:30,'ACUM_VTS_6M.SUM':60,ACUM_VTS_PAR:0,...overrides};
 }
 module.exports={dashboard,raw,root,PAGES,LEGACY,resolvePage};

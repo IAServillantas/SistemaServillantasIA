@@ -10,7 +10,7 @@
     "capacity": { "sat": 1000, "ins": null, "cue": 300, "tor": 300 }
   },
   "chihuahua": {
-    "capacity": { "fco": null, "pis": null, "juv": null, "camp": null, "par": null }
+    "capacity": { "fco": null, "pis": null, "juv": null, "camp": null, "tyl": null, "par": null }
   },
   "report": {
     "bufferDays": 15,

@@ -1,0 +1,13 @@
+.source-panel { position: relative; }
+.erp-review { grid-column: 1 / -1; min-width: 0; }
+.erp-review label { display: inline-flex; gap: 8px; align-items: center; margin: 8px 12px 8px 0; }
+.erp-review button { margin: 6px 8px 6px 0; }
+.erp-review pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 260px; overflow: auto; font-size: 12px; }
+.source-status { overflow-wrap: anywhere; }
+#sourceStatus { position: sticky; top: 0; z-index: 5; background: #fff; padding: 8px; border-left: 4px solid #176b4d; }
+.session-context { position: sticky; top: 0; z-index: 20; background: #fff; padding: 6px 16px; border-bottom: 1px solid #d9e2ec; }
+.session-context #sourceStatus { margin: 0; }
+.erp-memory-note { color: #526477; font-size: 13px; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+@media (max-width: 680px) { .app-header .cutoff { display: block; } .session-context { font-size: 12px; padding: 4px; } }
+@media print { .session-context { position: static; } .erp-review,.source-actions { display: none; } }

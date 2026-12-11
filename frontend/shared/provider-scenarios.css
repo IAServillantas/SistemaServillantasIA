@@ -1,0 +1,6 @@
+.scenario-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; margin: 16px 0; }
+.scenario-card { padding: 16px; border: 1px solid #bdc9d3; border-radius: 8px; background: #fff; min-width: 0; }
+.scenario-card p { overflow-wrap: anywhere; }
+.scenario-card dl { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.scenario-card dd { margin: 0; text-align: right; font-weight: 600; }
+@media(max-width:700px) { .scenario-grid { grid-template-columns: 1fr; } }
