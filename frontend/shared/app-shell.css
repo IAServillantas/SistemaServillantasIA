@@ -259,73 +259,163 @@ body.shell-body {
 
 .shell-banner[hidden] { display: none; }
 
-/* Barra superior para pantallas internas */
+/* Barra superior limpia para pantallas internas */
 .app-topnav {
   position: sticky;
   top: 0;
   z-index: 40;
+  width: 100%;
   height: var(--shell-top);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: .75rem;
-  padding: 0 1rem 0 1.1rem;
-  background: rgba(11, 31, 51, .96);
+  padding: 0 1rem;
+  background: #0b1f33;
   color: #edf2f7;
   border-bottom: 1px solid rgba(255,255,255,.08);
-  backdrop-filter: blur(8px);
-  animation: shellFade .4s ease both;
+  font-family: var(--font-body);
 }
 
-.app-topnav a {
-  color: rgba(237,242,247,.9);
-  text-decoration: none;
-  font-size: .9rem;
-  padding: .4rem .55rem;
-  border-radius: .4rem;
+.app-topnav-left {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  min-width: 0;
 }
 
-.app-topnav a:hover,
-.app-topnav a.active {
-  background: rgba(255,255,255,.1);
+.app-menu-btn {
+  appearance: none;
+  border: 1px solid rgba(255,255,255,.18);
+  background: rgba(255,255,255,.06);
   color: #fff;
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: .45rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+}
+
+.app-menu-btn:hover {
+  background: rgba(255,255,255,.14);
 }
 
 .app-topnav-brand {
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: 1rem;
+  font-size: 1.05rem;
   letter-spacing: .01em;
-  color: #fff !important;
-  margin-right: .4rem;
-}
-
-.app-topnav-links {
-  display: flex;
-  align-items: center;
-  gap: .15rem;
-  flex-wrap: wrap;
-  min-width: 0;
+  color: #fff;
+  text-decoration: none;
+  padding: .25rem .35rem;
+  border-radius: .35rem;
 }
 
 .app-topnav-actions {
   display: flex;
-  gap: .35rem;
+  align-items: center;
+  gap: .4rem;
   margin-left: auto;
 }
 
-.app-topnav-actions button,
-.app-topnav-actions a.btn {
+.app-topnav-actions button {
   appearance: none;
   border: 1px solid rgba(255,255,255,.2);
   background: rgba(255,255,255,.06);
   color: #fff;
-  border-radius: .4rem;
-  padding: .35rem .65rem;
+  border-radius: .45rem;
+  padding: .4rem .8rem;
   font: inherit;
   font-size: .85rem;
   cursor: pointer;
-  text-decoration: none;
+}
+
+.app-topnav-actions button:hover {
+  background: rgba(255,255,255,.14);
+}
+
+/* Menu lateral responsivo (drawer) */
+.app-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(11, 31, 51, .45);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .2s ease;
+}
+
+.app-drawer-backdrop.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.app-drawer {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 60;
+  width: min(17rem, 84vw);
+  padding: 1.1rem 1rem 1rem;
+  background: linear-gradient(180deg, #0b1f33 0%, #14304a 100%);
+  color: #e8eef5;
+  font-family: var(--font-body);
+  display: flex;
+  flex-direction: column;
+  gap: .35rem;
+  transform: translateX(-100%);
+  transition: transform .22s ease;
+  box-shadow: 12px 0 32px rgba(11, 31, 51, .28);
+}
+
+.app-drawer.open {
+  transform: translateX(0);
+}
+
+.app-drawer-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .5rem;
+  padding: .25rem .4rem 1rem;
+  border-bottom: 1px solid rgba(255,255,255,.12);
+  margin-bottom: .75rem;
+}
+
+.app-drawer-head strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  line-height: 1.1;
+}
+
+.app-drawer-head span {
+  display: block;
+  margin-top: .3rem;
+  color: rgba(232,238,245,.72);
+  font-size: .8rem;
+}
+
+.app-drawer-close {
+  appearance: none;
+  border: 1px solid rgba(255,255,255,.18);
+  background: rgba(255,255,255,.06);
+  color: #fff;
+  width: 2rem;
+  height: 2rem;
+  border-radius: .4rem;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+}
+
+.app-drawer-close:hover {
+  background: rgba(255,255,255,.14);
 }
 
 @keyframes shellFade {
